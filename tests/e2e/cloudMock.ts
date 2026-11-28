@@ -53,10 +53,18 @@ export const installCloud = async (page: Page, head: { revision: number; cipher?
       seen.reads += 1
       return json(snapshot ? [snapshot] : [])
     }
-    if (url.pathname === '/rest/v1/rpc/save_ledger_snapshot') {
+    if (url.pathname === '/rest/v1/rpc/save_ledger_snapshot' && request.method() === 'POST') {
       const body = request.postDataJSON() as Record<string, unknown>
       seen.saves.push(body)
-      head = { revision: Number(body.p_revision) }
+      const { p_expected_revision: expected, p_revision: proposed } = body
+      // Validate revision arguments before checking the stored revision, as in the SQL RPC.
+      if (typeof expected !== 'number' || !Number.isSafeInteger(expected) || expected < 0
+        || typeof proposed !== 'number' || !Number.isSafeInteger(proposed) || proposed <= expected) {
+        return json({ code: '22023', message: 'invalid revision' }, 400)
+      }
+      // Match the RPC's optimistic lock: a stale client cannot replace the saved ledger.
+      const revision = snapshot?.revision ?? 0
+      if (expected !== revision) return json([{ ok: false, revision, updated_at: null }])
       snapshot = {
         revision: body.p_revision, schema_version: body.p_schema_version, cipher: body.p_cipher,
         iv: body.p_iv, kdf: body.p_kdf, updated_at: '2026-09-07T02:00:00Z', device: body.p_device,

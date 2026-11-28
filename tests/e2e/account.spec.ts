@@ -5,7 +5,7 @@ import { packSnapshot } from '../../src/core/cloudSync'
 import type { AppState } from '../../src/core/types'
 import { readFile } from 'node:fs/promises'
 import { test as plainTest } from '@playwright/test'
-import { installCloud, providerId } from './cloudMock'
+import { installCloud, projectOrigin, providerId } from './cloudMock'
 import { DEMO_SLOT, REAL_SLOT, ACTIVE_MODE } from './workspace'
 
 const openReal = async (page: Page, hash: string): Promise<void> => {
@@ -62,6 +62,41 @@ test('โหมดจริงเห็นฟอร์มบัญชีคร�
 
 test.describe('ซิงก์คลาวด์กับ Supabase จำลอง', () => {
   test.skip(process.env.SOLO_LINE_QA !== '1', 'ต้อง build ด้วย VITE_SUPABASE_URL ชี้ไปที่ mock')
+
+  plainTest('snapshot stand-in rejects invalid revisions before checking for stale writes', async ({ page }) => {
+    await installCloud(page, { revision: 2 })
+    // Use a synthetic same-origin page so the requests exercise the fixture in isolation.
+    await page.route(`${projectOrigin}/qa-contract`, route =>
+      route.fulfill({ contentType: 'text/html', body: '<title>Snapshot RPC contract</title>' }))
+    await page.goto(`${projectOrigin}/qa-contract`)
+    const result = await page.evaluate(async () => {
+      const read = async () => (await fetch('/rest/v1/ledger_snapshots')).json()
+      const save = async (expected: unknown, proposed: unknown) => {
+        const response = await fetch('/rest/v1/rpc/save_ledger_snapshot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            p_expected_revision: expected, p_revision: proposed, p_schema_version: 5,
+            p_cipher: 'bmV3', p_iv: 'aXY=', p_kdf: 'pbkdf2-sha256-310000', p_device: 'QA',
+          }),
+        })
+        return { status: response.status, body: await response.json() }
+      }
+      const before = await read()
+      const invalid = []
+      for (const [expected, proposed] of [[1, 1], [1, 0], [-1, 1], [null, 1], [1, null], [1.5, 3], [1, 2.5]]) {
+        invalid.push(await save(expected, proposed))
+      }
+      const stale = await save(1, 2)
+      return { before, invalid, stale, after: await read() }
+    })
+    expect(result.before).toEqual([expect.objectContaining({ revision: 2 })])
+    expect(result.invalid).toEqual(Array(7).fill({
+      status: 400, body: { code: '22023', message: 'invalid revision' },
+    }))
+    expect(result.stale).toEqual({ status: 200, body: [{ ok: false, revision: 2, updated_at: null }] })
+    expect(result.after).toEqual(result.before)
+  })
 
   test('ลบบัญชีจากแท็บอ่านอย่างเดียวไม่ได้ และเมื่อแท็บหลักลบแล้วอีกแท็บไม่คืนข้อมูลเก่า', async ({ page, context }) => {
     const seen = await installCloud(page, null)
