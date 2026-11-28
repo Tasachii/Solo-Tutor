@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 const extra = process.argv.slice(2)
 const result = spawnSync(process.execPath, [
   'node_modules/@playwright/test/cli.js', 'test',
-  ...(extra.length ? extra : ['tests/e2e/account.spec.ts', 'tests/e2e/line-oa.spec.ts', 'tests/e2e/offline-billing.spec.ts']),
+  ...(extra.length ? extra : ['tests/e2e/account.spec.ts', 'tests/e2e/line-oa.spec.ts', 'tests/e2e/offline-billing.spec.ts', 'tests/e2e/two-device-conflict.spec.ts']),
 ], {
   stdio: 'inherit',
   env: {

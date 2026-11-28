@@ -1,4 +1,5 @@
 import type { Page } from './fixtures'
+import type { BrowserContext, Route } from '@playwright/test'
 
 /**
  * Supabase จำลองสำหรับ e2e ที่ build ด้วย VITE_SUPABASE_URL=https://line-qa.supabase.co (SOLO_LINE_QA=1)
@@ -21,6 +22,10 @@ export const installCloud = async (page: Page, head: { revision: number; cipher?
   const seen = {
     saves: [] as Record<string, unknown>[], reads: 0, planRequests,
     deletions: 0, deletionStatus: 200, sharedDocuments, planRefunds,
+    get snapshot() { return snapshot && { ...snapshot } },
+    attach(context: BrowserContext) {
+      return context.route(`${projectOrigin}/**`, handleRequest)
+    },
     approveLatest() {
       const row = planRequests.find((request) => request.status === 'pending')
       if (!row) throw new Error('No pending plan request to approve')
@@ -32,7 +37,7 @@ export const installCloud = async (page: Page, head: { revision: number; cipher?
     },
     expirePlan() { providerPlan = { plan: 'pro', plan_until: '2025-09-01', paused_at: null } },
   }
-  await page.context().route(`${projectOrigin}/**`, async (route) => {
+  async function handleRequest(route: Route) {
     const request = route.request()
     const url = new URL(request.url())
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
@@ -116,6 +121,7 @@ export const installCloud = async (page: Page, head: { revision: number; cipher?
       return json(!!row)
     }
     throw new Error(`Unhandled mock Supabase request: ${request.method()} ${url.pathname}`)
-  })
+  }
+  await seen.attach(page.context())
   return seen
 }

@@ -205,6 +205,7 @@ npm run test:edge   # เทส Edge Functions 48 ข้อ (Deno)
 npm run e2e         # เทสเบราว์เซอร์ 177 ข้อบนไฟล์ที่สร้างจริง ทั้ง Pixel 7 และเดสก์ท็อป (Playwright)
 npm run e2e:mock    # ทดสอบบัญชีครู การซิงก์ บิลออฟไลน์ และ LINE OA ด้วย Supabase จำลอง
 npm run e2e:mock -- tests/e2e/offline-billing.spec.ts  # เฉพาะบิลออฟไลน์ ใช้ service worker จาก production build
+npm run e2e:mock -- tests/e2e/two-device-conflict.spec.ts  # สองเครื่องซิงก์ชนกัน เลือกข้อมูลเครื่องนี้หรือคลาวด์ แล้วตรวจบิล
 ```
 
 ชุดเบราว์เซอร์ใช้ `./dist` และพอร์ต 4173 ร่วมกัน จึงต้องรันทีละชุด การตรวจเว็บจริงที่ขนาดมือถือ — manifest, ออฟไลน์, ชื่อไทยยาว, ไฟล์สำรอง, เช็คชื่อ — คือ `node scripts/mobile-check.mjs` ตั้งใจไม่ใส่ใน CI เพราะยิงไปที่เว็บที่เผยแพร่แล้ว
